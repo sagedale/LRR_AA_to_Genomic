@@ -1,0 +1,776 @@
+---
+title: "Individual Project - Final Report"
+subtitle: "EEB 603"
+author: "Sage Dale"
+date: "`r Sys.Date()`"
+output:
+  bookdown::html_document2:
+    toc: TRUE
+    toc_float:
+      collapsed: TRUE
+      smooth_scroll: TRUE
+    toc_depth: 2
+link-citations: yes
+fontsize: 12pt
+bibliography: Bibliography_SDale_Final_Project.bib
+csl: AmJBot.csl
+---
+
+# Introduction
+
+## Background
+
+**Problem statement and rationale**
+
+Pathogens and host immune competence are co-evolutionary forces which have evolved together over millions of years [@Vinkler_et_al_2023]. Describing the genetic diversity at immune genes is one way to assess the adaptive capacity of species. As functional genes, immune genes contain a coding region which ultimately produces the protein [@Saier_2019]. Specific regions within the coding sequence encode functional areas of the protein [@Keestra_et_al_2013] which can be characterized as functional motifs or structural domains. These functional motifs can represent specific residues to the surrounding protein structure, have specific topography, and have unique, detectable signals that provide a function of that gene [@Bork_and_Koonin_1996]. 
+
+
+Toll-like receptors (TLRs) are an essential protein in the vertebrate innate immune system [@Brownlie_and_Allan_2011]. They possess an important functional domain known as the *Leucine Rich Repeat (LRR)*. This motif provides a signature which is useful for identifying uncharacterized TLRs and have an important role in the function of the TLR protein. The LRR region is the extracellular region of the TLR protein that recognizes and binds to pathogen associated molecular patterns present on antigens [@Keestra_et_al_2013]. Temperley et al. [-@Temperley_2008] provided one of the first characterizations of this region in the avian model species, the Chicken (*Gallus gallus*) (Figure \@ref(fig:image1)).
+
+```{r image1, echo=FALSE, fig.cap="Functional motifs of Chicken TLR3, TLR4, and TLR5. LRR regions represent pathogen binding region, TIR region represent intracellular interleukin 1 domain [@Temperley_2008]", out.width = '100%', fig.pos= "h"}
+
+knitr::include_graphics("Images/01_Temperley_et_al_2008_TLRs.png")
+```
+
+While TLRs and their pathogen binding LRR region are well studied, previous research has primarily relied on techniques like Sanger sequencing to amplify these specific regions. Accessibility to publicly available whole genome sequences (WGS) has increased opportunities for studies on diversity at important immune genes in non-model species. To our knowledge, there is currently only one study which utilizes WGS to explore LRR regions of TLRs, and their pipeline lacks detail for how the genomic coordinates of these regions were identified [@Magid_et_al_2022]. 
+
+```{r imageTLR, echo=FALSE, fig.cap="Graphic representing TLR protein with Leucine Rich Repeat (LRR) pathogen binding region", out.width = '100%', fig.pos= "h"}
+
+knitr::include_graphics("Images/TLR.png")
+```
+
+
+Gyrfalcons (*Falco rusticolus*) are an example of a non-model avian species with limited information regarding genomic mechanisms of immune competence. Gyrfalcons are specialists who primarily reside in the Arctic [@JohnsonBurnham2011]. Limited exposure to disease throughout their evolutionary history may make them more susceptible to disease as the climate warms and disease ecology shifts northward [@Radcliffe_Henderson_2024]. What is known about Gyrfalcons immune system is that they lack diversity at an important immune gene, the Major Histocompatibility Complex [@Gangoso_2011]. There is a need to generate knowledge regarding other mechanisms of immune competence within Gyrfalcons to assess how they may combat diseases as they begin to encounter them more frequently (Figure \@ref(fig:image2)).
+
+```{r image2, echo=FALSE, fig.cap="Graphic representation of vectors of diseases shifting northward. On the right is vector art of a mosquito, a pathogen, and a waterfowl species. To their left an arrow pointing up next to a globe to indicate the poleward shift of vectors of disease. On the far left, a Gyrfalon flying. Vector art by Sage Dale and Stephanie Galla.", out.width = '100%', fig.pos= "h"}
+
+knitr::include_graphics("Images/02_Vector_Graphic.png")
+```
+
+## Objectives 
+
+Here we begin to address the question, 
+
+> *how can we estimate diversity and identify forces of selection on pathogen binding regions in TLRs*? 
+
+To explore this question, this project will aim to,
+
+>*develop a reproducible bioinformatic pipeline* to *identify the genomic positions of LRR regions from TLRs*. 
+
+Given that the priorities of this project are a bioinformatic tool, we do not provide a hypothesis. 
+
+## Scientific Process
+
+Within the workflow, this project addresses:
+
+**Data Preparation** (important and tidy): 
+
+  - Obtaining LRR amino acid (AA) coordinates from *PROSITE* and importing into `R`
+  
+**Transformation**:
+
+  - LRR AA coordinates for individual genes are converted to corresponding genomic positions
+  
+**Communication**:
+
+  - Results provide information for bioinformatic methods which can be used to identify LRR regions, and more specifically, LRR regions for **TLR3**, **TLR4**, and **TLR5** in Gyrfalcons (Figure \@ref(fig:image3)). 
+
+```{r image3, echo=FALSE, fig.cap="Diagram depicting scientific workflow. A pink box surrounds the preparation section (import and tidy) and the transformation section within data exploration. Text beneath the import and tidy sections states, 'Obtaining LRR AA coordinates from PROSITE; importing into R,' and text beneath the transformation section states, 'Converting LRR AA to genomic position.' A pink box also surrounds the communication section, with text beneath that box stating, 'Communicating both bioinformatic methodology for LRR region identification and Gyrfalcon TLR LRR specifics.'",out.width='100%',  fig.pos="h"}
+
+knitr::include_graphics("Images/03_Workflow.png")
+```
+
+# Data Source Use
+
+## Evaluating the Literature  
+
+TLRs are well studied across avian lineages and have been crucial in describing the presence of specific TLRs, their diversity, and instances of loss or duplication [@Vinkler_et_al_2023]. While these studies have provided substantial contributions to TLR literature, they have almost exclusively relied on Sanger sequencing to amplify the LRR within TLRs. For example, Alcaide and Edwards [-@AlcaideEdwards_2011] performed a comparative analysis to describe diversity at TLRs in the Lesser Kestrel (*Falco naumanni*) and House Finch (*Haemorhous mexicanus*), where they designed primers based of Chicken (*Gallus gallus*) to target conserved regions of TLRs and amplify LRR domains responsible to pathogen recognition. In another comparative study of TLRs in Chinese egret (*Egretta eulophotes*) and other Ardeids, Xu et al. [-@Xu_2020] designed primers for TLRs LRR region and and performed amplification. Dalton et al. [-@Dalton_2016] used primers and sequence amplification to explore TLRs in African Penguins (*Spheniscus demersus*). Data from these studies has either been published publicly on NCBI Genbank and associated accession numbers are provided [@AlcaideEdwards_2011] or provided in the supplementary material [@Xu_2020], [@Dalton_2016]. To date, there appears to be only one study which has utilized the alternative method of using WGS to explore TLRs [@Magid_et_al_2022]. For this study, a pipeline is provided on Github (https://github.com/UC-ConSERT/Magid_et_al.git) and the reference genome and an unfiltered VCF are available on a local genome browser (https://www.ucconsert.org/data/). It is important to note, however, that the methods for identifying the LRR region are absent from this pipeline.
+
+WGS have be increasingly available for non-model species in the last few decades. As of 2025, the genomic repository NCBI Genbank holds millions of WGS [@Sayers_2024]. For studies on immune genes, WGS are a valuable and powerful resources as they provide opportunities to identify TLRs in non-model species and explore multiple regions to compare diversity (for example, the full gene compared to the coding region compared to the pathogen binding region).
+
+## Project Data
+
+All data for this project have been generated through computational annotation of a reference genome, publicly available on NCBI Genbank [@Al-Ajli_et_al_2025]. This project will focus on TLR three well described avian TLR AA sequences, **TLR3**, **TLR4**, and **TLR5** (Table \@ref(tab:infotable)). These TLRs are from the Gyrfalcon reference genome (*GCF_015220075.1_bFalRus1.pri_genomic.fna*), accessed and downloaded from NCBI Genbank and the annotation file (*GYRF_Genomic_Annotation.gtf*).
+
+Data is publicly available on NCBI Genbank. While NCBI does not place restrictions on the use or distributions of data contained, some submitters claim intellectual property. All data used will be appropriately cited, in this case @Al-Ajli_et_al_2025.
+
+
+```{r infotable, echo = FALSE, warning = FALSE, message = FALSE}
+# Load packages
+library(dplyr)
+
+# Read in csv of table
+info_table <- read.csv("00_Metadata/TLR_info_table.csv")
+
+# Plot table and add caption
+###~~~
+# format = "html" stops kableExtra from adding a second "Table" prefix to the
+# caption ("Table 1."). Leave it in.
+knitr::kable(info_table, caption = "Information for the Gyrfalcon TLR3, TLR4, TLR5 genes. Gene ID, Transcript Accession, and Protein Accession correspond to NCBI Genbank information provided. Length_AA denotes size of gene in AA sequence, and Size_bytes describes computation storage requirments in bytes",
+             format = "html") %>%
+  kableExtra::kable_styling(c("striped", "scale_down"))
+```
+
+
+## Reproducibility of Previous Work
+
+Magid et al. [-@Magid_et_al_2022] used WGS to identify full sequence TLRs and LRR regions in Tūturuatu (*Thinornis novaeseelandiae*) of Aotearoa/New Zealand, however bioinformatic pipelines lack clarity and reproducibility. While authors provide a Github (https://github.com/UC-ConSERT/Magid_et_al.git), methods of obtaining the LRR regions specifically are absent. Authors state that the genetic software `Geneious Prime` was used to assess synonymous and nonsynonmous mutation within the full gene and the LRR region, however greater detail on how the LRR region was identified is not provided. 
+
+Other than Magid et al. [-@Magid_et_al_2022], there do not appear to be any other studies using WGS that are related to the purposes of this project. Here I will aim to generate a reproducible bioinformatic pipeline to locate the genomic sequence from publicly available AA sequences from WGS annotations published on genomic repositories.
+
+This project uses downloaded publicly available AA sequences of TLR sequences in Gyrfalcon from NCBI Genbank and then provides a pipeline to convert them to genomic position on the reference genome. This pipeline will be provided on on Github using the following link (https://github.com/sagedale/LRR_AA_to_Genomic) and complete coordinates for the LRR genomic regions of **TLR3**, **TLR4**, **TLR5** are housed on the Conservation Genetics Lab Google Drive at Boise State University, and are available upon request. 
+
+# Data Management Workflow 
+
+## Workflow Overview
+
+***Create***
+
+1. Download AA TLR sequence from NCBI Genbank (.fasta) for **TLR3**, **TLR4**, and **TLR7**, the Gyrfalcon reference genome and annotation file.
+
+2. Upload AA sequence to ***PROSITE*** *(v. 2026_4)*, to identify start and stop positions for LRR regions and record into a csv. 
+
+3. Build a transcript database using `R` (*v. 4.5.0*), reference genome annotation file, and the R function `makeTxDbfromGFF` from the R package `GenomicFeatures`.
+
+4. Create a user defined function (UDF) to convert AA position to genomic position will be as follows:
+
+    + Define gene ID
+
+    + Define coding region (CDS) transcript 
+
+    + Generate a function which will locate the transcript file, translate AA  start and end positions to nucleotide positions (uses R package `IRanges`), map nucleotide positions to genome (uses the R function `pmapFromTranscripts` from the R package `GenomicFeatures`)
+
+    + Provide AA start and end positions, from ***PROSITE***
+
+    + Run function against AA positions 
+    
+***Process***
+
+5. Generate output table with AA positions and associated genomic positions
+
+***Document, Preserve, Reuse***
+
+6. Document pipeline, preserved and publish to be available for reuse of Github
+
+7. Gyrfalcon LRR start and stop positions for **TLR3**, **TLR4**, **TLR5** genomic positions saved on Conservation Genetics Lab (Boise State University), available upon request
+
+## Documentation Practices
+
+### **Metadata**: 
+
+See Table \@ref(tab:infotable) for relevant meta data (i.e. Gene ID, Transcript Accession, and Protein Accession)
+
+### **File Structure**: 
+
+File structure is as follows:
+
+- `EEB_603_Individual_Project_Final_Report` (*primary folder*)
+
+  -  `00_Metadata` (*nested folder*)
+  
+    - TLR_info_table.csv
+
+  - `01_Reference_Genome_Info` (*nested folder*)
+  
+    (*All reference genome info for the Gyrfalcon downloaded from NCBI Genbank*)
+  
+    - GCF_015220075.1_bFalRus1.pri_genomic.fna (*reference genome*)
+    
+    - GYRF_Genomic_Annotation.gtf (*annotation file*)
+  
+  - `02_NCBI_AA_Fastas` (*nested folder*)
+   
+    (*NCBI AA fasta files downloaded directly from NCBI for each gene and saved as .fasta file*)
+   
+    - GYRF_TLR3_AA.fasta
+    
+    - GYRF_TLR4_AA.fasta
+    
+    - GYRF_TLR5_AA.fasta
+
+  - `03_PROSITE_LRR_Coordinates` (*nested folder*)
+ 
+    (*PROSITE LRR coordinated csvs columns include: Gene, AA_Start, AA_Stop*)
+  
+    - GYRF_TLR3_LRR_AA_Coordinates.csv 
+    
+    - GYRF_TLR4_LRR_AA_Coordinates.csv
+  
+    - GYRF_TLR5_LRR_AA_Coordinates.csv 
+
+  - `04_LRR_Function` (*nested folder*)
+  
+    - map_aa_to_genome.R
+    
+ 
+  - `05_Genomic_Coordinates` (*nested folder*)
+  
+    (*Genomic LRR coordinates csvs columns include: Gene_Name, Genomic_Start, Genomic_Stop*)
+  
+    - GYRF_TLR3_LRR_Genomic_Coordinates.csv 
+    
+    - GYRF_TLR4_LRR_Genomic_Coordinates.csv
+    
+    - GYRF_TLR5_LRR_Genomic_Coordinates.csv
+    
+### **File Naming Convention**
+
+***Reference Genome***
+
+  - Use same name as NCBI reference genome name
+  
+***Annotation File***
+
+  - Named with species, region, and additional description
+
+***UDF***
+
+  - Named as description of mapping from one data type (AA) to another (genomic)
+  
+  
+***All Other Input and Output Files***
+
+*Species_Gene_DataType_Region_AdditionalDescriptor.filetype*
+
+  - **Species**: GYRF
+
+  - **Gene**: TLR3, TLR4, TLR5
+
+  - **DataType**: AA or Genomic
+  
+  - **Region**: LRR
+  
+  - **AdditionalDescriptor**: Coordinates
+  
+  - **.filetype**: .fasta, .csv
+
+    
+### **Versions**
+  
+***PROSITE*** 
+
+- Version : *Release 2026_04*
+
+- Protein modeling software, output LRR coordinate positions
+
+`GenomicFeatures`
+
+- Version: *1.64.0*
+
+- `R` package used to access the following functions
+
+  - `makeTxDbfromGFF`- R function from the R package *GenomicFeatures*, builds transcript database.
+  
+  - `pmapFromTranscripts` - R function from the R package *GenomicFeatures* maps nucleotide positions to reference genome.
+
+`IRanges` 
+
+- Version: *2.46.0*
+
+- R package that creates containers for storing lists of vectors such as integers.
+
+### Storage
+
+```{r storage-table, echo=FALSE, message=FALSE, warning=FALSE}
+# Generate table to show bioinformatic component and storage location
+
+storage_df <- data.frame(Bioinformatic_Component = c("TLR AA Sequences", "PROSITE LRR AA Positions", "map_to_genome Function", "LRR Genomic Positions", "This_Tutorial"), 
+                         File_Type = c(".fasta", ".csv", ".R", ".csv", ".Rmd"),
+                         Storage_Location = c("NCBI Genbank", "Github", "Github", "Conservation Genetics Lab Google Drive", "Github"))
+
+# use the kable function to make a simple table
+knitr::kable(storage_df, type = "html", caption = "Bioinformatic compoent, file type, and assocaited storage location")
+```
+
+
+# Reproducible Code & Computational Workflow
+
+## Download TLR AA Sequences from NCBI Genbank
+
+AA sequences from NCBI Genbank were downloaded for **TLR3**, **TLR4**, and **TLR5** for the Gyrfalcon and were sourced from the Gyrfalcon reference genome (Table \@ref(tab:infotable)). These TLRs are from the Gyrfalcon reference genome (GCF_015220075.1_bFalRus1.pri_genomic.fna) and the Gyrfalcon annotation file (GYRF_Genomic_Annotation.gtf) which were also accessed and downloaded from NCBI Genbank. **TLR3** and **TLR4** possessed a single isoform for the AA of their respective protein. TLR5 possessed ten isoforms. For the purposes of this analysis, the first isoform was selected. 
+
+## PROSITE 
+
+Next, AA sequences were copied and pasted into ***PROSITE***, to identify the start and stop positions of each of the LRR regions. From the output table provided, the start and stop positions were recorded into a csv. Figure \@ref(fig:PROSITE-Workflow-Graphic) represents an example of the ***PROSITE*** workflow since this portion of the analysis is done outside of R.
+
+```{r PROSITE-Workflow-Graphic, echo=FALSE, fig.cap="Graphic indicating workflow from downloading AA sequence for TLR from NCBI Genabnk, uploading into PROSITE, and example output", out.width = '100%', fig.pos= "h"}
+
+knitr::include_graphics("Images/04_PROSITE_Workflow_Graphic.png")
+```
+
+<details>
+
+<summary>Click here for NCBI AA Input Sequence, PROSITE Functional Motif Graphic, and PROSITE AA Position Output </summary>
+
+***NCBI AA Input Sequence, PROSITE Functional Motif Graphic, and PROSITE AA Position Output***
+
+**TLR3**
+
+**NCBI AA Input Sequence**
+
+>XP_037250730.1 TLR3 [organism=Falco rusticolus] [GeneID=119151201]
+MMGSAVLWWSSLSVRLVSVCLLCVSAGKQCQIRYEMADCSHLKLTQIPSDLPNNITGLDISHNQLRELGP
+ANLTQYSQLVYLNAGYNIISKLQPDLCRNVPLLQILKLEHNELHKLPDRVFSSCTNLTELNLGYNRIDIK
+NDPFKNLENLNILDLSHNFLKSANLGIQQQLENLRELILNSNQITELQKEDFSFLSNTSLNSIDLSSNPL
+TEFHVGCLHTIGNLFGLILNNIELGENRTKKLCTELSNTAIQNLSLSRVKLSYIGKSTFQGLQGTNLTVL
+NLSQNSLSVIEDDSFQWLSSLQYLNLKRNNFHVSSRSFYGLSSLKYLNLIDSLNGKIEDFSFHWLYQLEY
+LIMDNNNFPGITANMFTGLHNLKYLSLCNCNINLQRITNKTFSSLANSSLHVLNLTKTRISTMESGAFSS
+LGHLKILDLGLNEISQELTGHEFKGLNNIQVIYLSYNKNVALRSESFIFVPSLRKLMLRKVGCSNLALSP
+SPFHPLQNLTVLDISNNNIANMKEDVFDGLHKLDILDLQHNNLDRLWKHANPGGPVLFLRSLTNLSILNL
+KSNGLDEIPVQVFKGLFQLKILDLGSNNLNVLPATLFDDQASLNSLNLQKNLITSVEEKVFGPAFKSLRI
+LEMDSNPFDCTCESIAWFAEWLNVTRAYVPGLRSQYICNTPAKYHGSLVLHFDSSACKDSAPFKLLFVIT
+ATTVMLLIFTVLIIHFEGWRVAFYWNISVNRILGFKELDIQQEEFHYDAYVIHARQDKNWVSKNFISLEK
+NPRFQIRFCLEERDFEAGVSEFEATVNSIKMSRKIIFVVTEHLLQDPWCRNFKVYHALQQAVEQSRDSII
+LIFLDDIQDYKLYHALHLRRGMFRSRCILNWPAQKERVSAFHQQLVIALKSNSKAH
+
+**PROSITE Functional Motif Graphic**
+
+```{r TLR3-Graphic, echo=FALSE, fig.cap="Gyrfalcon TLR3 functional motif output from PROSITE", out.width = '100%', fig.pos= "h"}
+
+knitr::include_graphics("Images/TLR3_GYRF_PROSITE.png")
+```
+
+**PROSITE AA LRR Position Output**
+
+```{r TLR3-LRR-AA-Table, echo = FALSE, warning = FALSE, message = FALSE}
+# Plot table and add caption
+
+TLR3_LRR_AA_Table <- read.csv("03_PROSITE_LRR_Coordinates/GYRF_TLR3_LRR_AA_Coordinates.csv")
+
+knitr::kable(TLR3_LRR_AA_Table , caption = "Start and stop positions of TLR3 LRR AA sequences for Gyrfalcon from PROSITE output",
+             format = "html") %>%
+  kableExtra::kable_styling(c("striped", "scale_down"))
+
+```
+
+**TLR4**
+
+**NCBI AA Input Sequence**
+
+>XP_037256449.1 TLR4 [organism=Falco rusticolus] [GeneID=119153740]
+MPGLLKMSQITALSLWMLMVVLQLVLVPSQLAGCLLNPCLEVIPNKTFSCMGLNVSGVPAEIPDTTQNLD
+LSFNNLKSLGSNYFSSVPELQLLDLTRCHLHTIEDNSFKDLQKLSTLILTANSLQYLGTAAFDGLTSLKK
+LVLVETNIASLTDLPIGHLHTLQELNLGHNNIASLKLPKYFSNLTSLRHLSFLSNKITYISKGDLDALKE
+VNRLNLTLELSLNNIKHIQPGSFAKIHLGELGLRASFGNFSVMHTSLQGLTGLQVNRLIAGEFSDSKKLV
+DFQRGLLSGLCQVQMQEFILVCVRGFEDDTDTLFNCLGNVSSIRLVNLQLEKMSEVPMFSQVKQLECKKC
+KFQEVPATKLSLFKELRVLRITKNKDLSSFRQKFESLRNLEVVDLSENHLSFYRCCSPLFPGCPNLKYLN
+LSYNSIIRITGDFTNVKNLLYLDLQHTNLFGPGSYPVFLSLQKLIYLDISHTRTHVKSQCTFCGLNSLRV
+LKMAGNSFENNQLANNFKNLSHLHTLDISSCKLVQVDKNTFDALSELKELNISNNKLLSFDPVVYKPLQA
+LTALDLSNNQLSVLVDSALGILPDSLVLLDISQNLFECSCTNLNFLKWVKEKQDLLQNRELMICHTPVYV
+KNMSLSSFDLHSCQLKASTVAFSVIALLAAAVFLFLIYKYYFQLYYSLVLLSGCKHTAERGDTYDAFVIH
+SSKDQEWVMKELVEPLEGGTPPFQLCLYYRDFLPGVPIVTNIIQEGFLSSRNVIAVISTDFLESKWCSFE
+FDIAQSWQLVEGKAGIIMIVLGEVNKTLLRQRLGLSRYLRRNTYLEWTNKEISRHIFWRQLTAVLLEGKK
+WNHEEAKLM
+
+**PROSITE Functional Motif Graphic**
+
+```{r TLR4-Graphic, echo=FALSE, fig.cap="Gyrfalcon TLR4 functional motif output from PROSITE", out.width = '100%', fig.pos= "h"}
+
+knitr::include_graphics("Images/TLR4_GYRF_PROSITE.png")
+```
+
+**PROSITE AA LRR Position Output**
+
+```{r TLR4-LRR-AA-Table, echo = FALSE, warning = FALSE, message = FALSE}
+# Plot table and add caption
+
+TLR4_LRR_AA_Table <- read.csv("03_PROSITE_LRR_Coordinates/GYRF_TLR4_LRR_AA_Coordinates.csv")
+
+knitr::kable(TLR4_LRR_AA_Table , caption = "Start and stop positions of TLR4 LRR AA sequences for Gyrfalcon from PROSITE output",
+             format = "html") %>%
+  kableExtra::kable_styling(c("striped", "scale_down"))
+
+```
+
+**TLR5**
+
+**NCBI AA Input Sequence**
+
+>XP_037261963.1 TLR5 [organism=Falco rusticolus] [GeneID=119156389] [isoform=X1]
+MCRFMMLYQQLVFVFGVSLASDTWALRSCYSEAQVSLYYFCNLTDIPLVPKDTVKLLLTYNYISQVTATS
+FPLLEHLLVLEIGTQYVYPVTIGKGAFKNLPRLRVLDLGFNRILQLDLDAFVGLPSLTVLRLFQNYLGDS
+ILEERYFQDLTSLEELDLSGNQITKLQPHPLFYNLTVLKTVNLKFNKISNLCESNLTSFRGKRFLFFSLS
+SNNLYMTDEMVWAKCPNPFKNITFNSLDLSNNGWSTEKVRYFCTAIQGTQIDSLIFRSHTMGSGFGFNNI
+KNPDNDTFAGLARSDLRLLDISNGYIFSLNSLIFQSLGNLELLNLFKNKINQIQRQAFFGLGDLKILNLS
+SNLLGELYDYTFEGLHSVMYIDLQQNHIGMIGEKSFRNLLSLKTIDLRDNAIKKLPSFPHLTAAFLGDNK
+LMSIADTAIVATYLELERNWLANLGDLYILFQVPDVQYIFLKQNRFSYCVKSDNVIENNQLIYMDLGENM
+LQLVWERDLCLDVFRALSKLQVLHLNNNYLSALPQEIFRGLKSLKRLNLASNLLSHLSSGLFPPSLTNLN
+LSGNQLFSPEPEVFMTLNILDITHNNYVCDCTLKSLLAWLNETNVTLAGSQSDRYCAYPPAFAGVPLSSL
+TYDGCNEDELQQTLRFSVFIFTSITLLALLMAVTIYTRCRGICFVWYKTITKKIIDSYPQVVDKSGYRYD
+AYLCYSKNDFEWVQNSLLKHLDSQYFDKNRFTLCFEERDFLPGEEHINNIRDAIWNSRKTICIVTRQFLK
+DGWCVEAFNFAQSRYFCDLKDVLIMVVVGSLSQYQLMKHKPIRNFLQRGRYLRWPEDYQDVDWFLNNLSC
+QILKEKKVRRKAGDTELQTVATLSH
+
+**PROSITE Functional Motif Graphic**
+
+```{r TLR5-Graphic, echo=FALSE, fig.cap="Gyrfalcon TLR5 functional motif output from PROSITE", out.width = '100%', fig.pos= "h"}
+
+knitr::include_graphics("Images/TLR5_GYRF_PROSITE.png")
+```
+
+**PROSITE AA LRR Position Output**
+
+```{r TLR5-LRR-AA-Table, echo = FALSE, warning = FALSE, message = FALSE}
+# Plot table and add caption
+
+TLR5_LRR_AA_Table <- read.csv("03_PROSITE_LRR_Coordinates/GYRF_TLR5_LRR_AA_Coordinates.csv")
+
+knitr::kable(TLR5_LRR_AA_Table , caption = "Start and stop positions of TLR5 LRR AA sequences for Gyrfalcon from PROSITE output",
+             format = "html") %>%
+  kableExtra::kable_styling(c("striped", "scale_down"))
+
+```
+
+## Selecting CDS Transcript
+
+The following script requires the selection and input of a specific coding sequence region for each TLR gene of interest. The LRR region is the pathogen binding region within the larger CDS region in a TLR [@Brownlie_and_Allan_2011]. Some TLRs may have several annotations for predicted CDS regions. Since the LRR region is a smaller portion of the full CDS region, the largest CDS region for **TLR3** (XM_037394833.1), **TLR4** (XM_037400552.1), and **TLR5** (XM_037406067.1) in the Gyrfalcon genome were selected. 
+
+These regions were identified by opening the GYRF_Genome_Annotation.gtf file in the text editor `BBEdit`, searching for each gene, identifying the CDS region, and assessing the start and stop positions of the CDS sequences available to identify the largest one. 
+
+
+## Load Packages
+
+**IMPORT**
+
+```{r load_packages, warning = FALSE, , message = FALSE}
+# Install and load packages
+
+packages <- c("GenomicFeatures", "GenomicRanges", "IRanges", "dplyr")
+
+for (pkg in packages) {
+  if (!requireNamespace(pkg, quietly = TRUE)) {
+    BiocManager::install(pkg)
+  }
+}
+
+
+library(GenomicFeatures)
+library(GenomicRanges)
+library(IRanges)
+library(dplyr)
+```
+
+## Build transcript database 
+
+```{r build_transcript_db, warning = FALSE, , message = FALSE}
+# Set file paths
+# fasta path: path to Gyrfalcon reference genome (.fna)
+# gtf_fil: Gyrfalcon reference genome annotation file (.gtf)
+
+gtf_file   <- "~/Documents/Course_Work_PhD/EEB_603/Individual_Project/Final_Report/01_Reference_Genome_Info/GYRF_Genomic_Annotation.gtf"
+fasta_path <- "~/Documents/Course_Work_PhD/EEB_603/Individual_Project/Final_Report/01_Reference_Genome_Info/GCF_015220075.1_bFalRus1.pri_genomic.fna"
+
+# Build transcript database
+txdb <- makeTxDbFromGFF(gtf_file, format = "gtf")
+
+```
+
+## Generate map AA position to genomic position UDF
+
+**TRANSFORM**
+
+```{r UDF, echo=TRUE}
+###
+# UDF - map_aa_to_genome
+###
+
+# RUN THIS SECTION ONLY ONCE
+
+# This is the function to map convert AA to genomic position, however it has been saved as separate function so this section does not need to be run 
+
+# Function will access transcript data base (txbd) we created, use tx_id to access CDS region we assign, and use aa_ranges_df which are PROSITE LRR coordinates we identified
+# libraries loaded for GenomicFeatures and GenomicRanges 
+
+map_aa_to_genome <- function(txdb, tx_id, aa_ranges_df) {
+  library(GenomicFeatures)
+  library(GenomicRanges)
+  
+
+# Extract coding DNA sequence (CDS) genomic ranges for all transcripts available in the txdb object. 
+# by = "tx" : groups CDS ranges by transcript,
+# use.names = TRUE: accesses transcripts by their names 
+
+  cds_by_tx <- cdsBy(txdb, by = "tx", use.names = TRUE)
+
+  cds_ranges <- cds_by_tx[[tx_id]] # retrieves specific transcript we assign
+  
+# Checks that transcript we assign exists
+# If it does not, script will stop and error message: Transcript ID", tx_id, "not found in TxDb" will be provided
+
+  if (is.null(cds_ranges)) {
+   stop(paste("Transcript ID", tx_id, "not found in TxDb."))  
+    }
+  
+# Convert AA to nucleotide positions within the CDS
+  # CONVERT AA START TO NUCLEOTIDE START: 
+  # Subtract 1, multiply by 3, and add 1.
+
+  nt_starts <- (aa_ranges_df$aa_start - 1) * 3 + 1
+
+  # CONVERT AA END TO NUCLEOTIDE END:
+  # Multiply the amino acid position by 3
+
+  nt_ends <- aa_ranges_df$aa_end * 3
+
+# Create an IRanges object containing the nucleotide start and end positions for each AA position. 
+  nt_ranges <- IRanges(start = nt_starts, end = nt_ends)
+  
+
+# Create a GRangesList containing the CDS genomic coordinates
+# Replicate this list so that each nucleotide range has a corresponding transcript CDS mapping reference.
+  cds_list <- rep(GRangesList(cds_ranges), length(nt_ranges))
+  
+
+# Map the nucleotide positions from CDS transcript coordinates to their corresponding genomic coordinates.
+# pmapFromTranscripts accounts for the genomic locations and exon structure 
+
+    genomic_ranges <- pmapFromTranscripts(nt_ranges, cds_list)
+  
+# Return the genomic coordinates corresponding to the original AA ranges.
+  return(genomic_ranges)
+}
+
+
+# THIS SCRIPT IS COPY AND PASTED INTO AN R SCRIPT, AND SAVED AS "map_aa_to_genome", SO THAT WE MAY SOURCE OUR FUNCTION FOR FUTURE USE
+
+```
+
+## Retrieve Map to Genome Function
+
+```{r source-function, echo=TRUE}
+# Source map_aa_to_genome function 
+source("04_LRR_Function/map_aa_to_genome.R")
+```
+
+## Apply function to each TLR
+
+### **TLR3**
+```{r TLR3, echo = TRUE, results = 'hide', message = FALSE, warning = FALSE}
+# TLR3
+
+# Replace with your gene ID
+gene_id <- "TLR3" 
+
+# Choose transcript (largest CDS transcript for TLR gene)
+tx_id <- "XM_037394833.1"
+
+# Read in AA range csv 
+## This is the LRR AA positions saved from PROSITE
+aa_ranges_df <- read.csv("03_PROSITE_LRR_Coordinates/GYRF_TLR3_LRR_AA_Coordinates.csv")
+
+# Map AA to genomic position
+TLR3_genomic_coords <- map_aa_to_genome(txdb, tx_id, aa_ranges_df)
+
+# Convert output to dataframe 
+TLR3_genomic_coords_df <- as.data.frame(TLR3_genomic_coords)
+
+# View
+TLR3_genomic_coords_df
+
+# Clean table to relevant columns
+# Hit: If AA position mapped to that genomic range
+# Width: Number of nucleotides within specific section
+
+TLR3_genomic_coords_cleaned<- TLR3_genomic_coords_df %>%
+  dplyr::filter(hit, width > 0) %>%
+  dplyr::select(group, seqnames, start, end, strand)
+
+# View result
+TLR3_genomic_coords_cleaned
+```
+
+### **TLR4**
+
+```{r TLR4, echo = TRUE, results = 'hide', message = FALSE, warning = FALSE}
+# TLR4
+
+# Replace with your gene ID
+gene_id <- "TLR4"
+
+# Choose transcript (largest CDS transcript for TLR gene)
+tx_id <- "XM_037400552.1"
+
+# Read in AA range csv 
+## This is the LRR AA positions saved from PROSITE
+aa_ranges_df <- read.csv("03_PROSITE_LRR_Coordinates/GYRF_TLR4_LRR_AA_Coordinates.csv")
+
+# Map AA to genomic position
+TLR4_genomic_coords <- map_aa_to_genome(txdb, tx_id, aa_ranges_df)
+
+# Convert output to dataframe 
+TLR4_genomic_coords_df <- as.data.frame(TLR4_genomic_coords)
+
+# View
+TLR4_genomic_coords_df
+
+# Clean table to relevant columns
+# Hit: If AA position mapped to that genomic range
+# Width: Number of nucleotides within specific section
+
+TLR4_genomic_coords_cleaned <- TLR4_genomic_coords_df %>%
+  dplyr::filter(hit, width > 0) %>%
+  dplyr::select(group, seqnames, start, end, strand)
+
+# View result
+TLR4_genomic_coords_cleaned
+```
+
+
+### **TLR5**
+```{r TLR5, echo = TRUE, results = 'hide', message = FALSE, warning = FALSE}
+# TLR5
+
+# Replace with your gene ID
+gene_id <- "TLR5"
+
+# Choose transcript (largest CDS transcript for TLR gene)
+tx_id <- "XM_037406067.1" 
+
+# Read in AA range csv 
+## This is the LRR AA positions saved from PROSITE
+aa_ranges_df <- read.csv("03_PROSITE_LRR_Coordinates/GYRF_TLR5_LRR_AA_Coordinates.csv")
+
+# Map AA to genomic position
+TLR5_genomic_coords <- map_aa_to_genome(txdb, tx_id, aa_ranges_df)
+
+# Convert output to dataframe 
+TLR5_genomic_coords_df <- as.data.frame(TLR5_genomic_coords)
+
+# View
+TLR5_genomic_coords_df
+
+# Clean table to relevant columns
+# Hit: If AA position mapped to that genomic range
+# Width: Number of nucleotides within specific section
+
+TLR5_genomic_coords_cleaned <- TLR5_genomic_coords_df %>%
+  dplyr::filter(hit, width > 0) %>%
+  dplyr::select(group, seqnames, start, end, strand)
+
+# View result
+TLR5_genomic_coords_cleaned
+```
+
+## Save data frame as csv
+
+```{r save-output-csv, echo=TRUE}
+
+# TLR3
+
+# Write CSV
+TLR3_df <- as.data.frame(TLR3_genomic_coords_cleaned)
+write.csv(TLR3_df, file = "05_Genomic_Coordinates/GYRF_TLR3_LRR_Genomic_Coordinates", row.names = FALSE)
+
+# TLR4
+
+#Write CSV
+TLR4_df <- as.data.frame(TLR3_genomic_coords_cleaned)
+write.csv(TLR3_df, file = "05_Genomic_Coordinates/GYRF_TLR4_LRR_Genomic_Coordinates", row.names = FALSE)
+
+# TLR5
+
+#Write CSV
+TLR5_df <- as.data.frame(TLR3_genomic_coords_cleaned)
+write.csv(TLR3_df, file = "05_Genomic_Coordinates/GYRF_TLR5_LRR_Genomic_Coordinates.csv", row.names = FALSE)
+```
+## Final LRR Genomic Position Output Tables
+
+**COMMUNICATE**
+
+### **TLR3**
+```{r TLR3-LRR-Genomic-Table, echo = FALSE, warning = FALSE, message = FALSE}
+# Plot table and add caption
+
+TLR3_LRR_Genomic_Table <- read.csv("05_Genomic_Coordinates/GYRF_TLR3_LRR_Genomic_Coordinates.csv")
+
+knitr::kable(TLR3_LRR_Genomic_Table , caption = "TLR3 - Start and stop positions of LRR genomic positions Gyrfalcon from PROSITE output",
+             format = "html") %>%
+  kableExtra::kable_styling(c("striped", "scale_down"))
+
+```
+
+### **TLR4**
+```{r TLR4-LRR-Genomic-Table, echo = FALSE, warning = FALSE, message = FALSE}
+# Plot table and add caption
+
+TLR4_LRR_Genomic_Table <- read.csv("05_Genomic_Coordinates/GYRF_TLR4_LRR_Genomic_Coordinates.csv")
+
+knitr::kable(TLR4_LRR_Genomic_Table , caption = "TLR4 - Start and stop positions of LRR genomic positions Gyrfalcon from PROSITE output",
+             format = "html") %>%
+  kableExtra::kable_styling(c("striped", "scale_down"))
+
+```
+
+### **TLR5**
+```{r TLR5-LRR-Genomic-Table, echo = FALSE, warning = FALSE, message = FALSE}
+# Plot table and add caption
+
+TLR5_LRR_Genomic_Table <- read.csv("05_Genomic_Coordinates/GYRF_TLR5_LRR_Genomic_Coordinates.csv")
+
+knitr::kable(TLR5_LRR_Genomic_Table , caption = "TLR5 - Start and stop positions of LRR genomic positions Gyrfalcon from PROSITE output",
+             format = "html") %>%
+  kableExtra::kable_styling(c("striped", "scale_down"))
+
+```
+
+# Overview of Results
+
+This project succeed with the **objective** to ***develop a reproducible bioinformatic pipeline*** and ***identify the genomic positions of LRR regions from TLRs*** for Gyrfalcons **TLR3** (Table \@ref(tab:TLR3-LRR-Genomic-Table)), **TLR4**(Table \@ref(tab:TLR4-LRR-Genomic-Table)), and **TLR5**(Table \@ref(tab:TLR5-LRR-Genomic-Table)). The output tables for each of the three TLRs assessed provide the group (specific LRR region), seqnames (chromosome where LRR is located), start (genomic start position of LRR region), end (genomic end position of LRR region), and the strand (positive or negative). The bioinformatic pipeline here allows researchers to use whole reference genome data from public genomic repositories (like NCBI Genbank) to identify the functionally important LRR region of TLRs from AA sequence to corresponding genomic position in Gyrfalcons or their species of interest. 
+
+## Reproducibility and Replicability 
+
+This project is **fully reproducible**. Another researcher should be able to follow the same protocol, download the exact same gene sequences, genome, annotation file, and follow this `R markdown` tutorial with identical genomic coordinate outputs for the LRR region of that gene. 
+
+This project is **also replicable**. Researchers with access to WGS data and interest in identifying the LRR region of TLRs in other species should be able to apply this pipeline to their own TLRs from species of interest to identify the genomic positions of the LRR region. 
+
+## Applicability
+
+This resource may be utilized by myself, lab members, and other scientists studying immunogenomic TLR diversity in non-model birds using reference genomes, with no pipeline for identifying the genomic position of LRRs. 
+
+For Gyrfalcons, this specific project has provided information regarding the genomic positions of the LRR regions. Now it is possible to explore  important diversity metrics (i.e. nucleotide diversity, haplotype, diversity, Tajimas D, etc.) within the LRR region, which again is important for pathogen recognition and signaling the immunological cascade [@Brownlie_and_Allan_2011]. This pipeline provides much needed resource for exploring the question, ***how can we estimate diversity and identify forces of selection on pathogen binding regions in TLRs.***
+
+## Limitations
+
+While this specific project is fully reproducible, there may be some limitations with full replicability to other species TLRs. In order to follow this pipeline fully, researchers must have access to a fully annotated reference genome, corresponding annotation file, AA sequences for TLRs of interest. Some TLRs may also have several isoforms, therefore addressing how an isoforom is selected may be necessary. In the same vain, some TLRs may have multiple coding regions (CDS) available, so researchers may need to assess these options carefully. As stated earlier, since the LRR region is a smaller portion of the full CDS region, for the Gyrfalcon TLRs in this project, the largest CDS sequence for each TLR was chosen to fully encompass the LRR region. 
+
+While reference genomes are becoming more readily available, this still may limit some researchers whose species reference genomes have yet to be sequenced. In that case, Sanger sequencing and region amplification may be a better route, however this pipeline may be referred to when reference genomes for their species of interest become available. 
+
+# Github Access
+
+***Link Here***: https://github.com/sagedale/LRR_AA_to_Genomic 
+
+LRR genomic positions for Gyrfalcons **TLR3**, **TLR4**, and **TLR5** available GitHub in the `05_Genomic_Coordinates` folder or available upon request (sagedale@u.boisestate.edu). 
+
+
+# References
+
+<div id="refs"></div>
+
+# (APPENDIX) Appendices {-}
+
+# Appendix 1
+
+Citations of all R packages used to generate this report.
+
+```{r generateBibliography, results = "asis", echo = FALSE, warning = FALSE, message = FALSE}
+### Load R package
+library("knitcitations")
+### Process and print citations in packages.bib Clear all
+### bibliography that could be in the cash
+cleanbib()
+# Set pandoc as the default output option for bib
+options(citation_format = "pandoc")
+# Read and print bib from file
+read.bibtex(file = "packages.bib")
+```
+
+# Appendix 2
+
+Version information about R, the operating system (OS) and attached or R loaded packages. This appendix was generated using `sessionInfo()`.
+
+```{r sessionInfo, eval = TRUE, echo = FALSE, warning = FALSE, message = FALSE}
+
+# Load and provide all packages and versions
+sessionInfo()
+```
+
